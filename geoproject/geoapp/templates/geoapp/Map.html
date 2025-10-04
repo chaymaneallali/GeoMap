@@ -1,0 +1,395 @@
+{% load static %}
+<!doctype html>
+<html>
+  <head>
+    <title>Map Interface</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta charset="utf-8" />
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.fullscreen@1.6.0/Control.FullScreen.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-draw/dist/leaflet.draw.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-minimap/dist/Control.MiniMap.min.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.locatecontrol/dist/L.Control.Locate.min.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
+
+    <style>
+      html, body {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        font-family: Arial, sans-serif;
+        background-color: white;
+        color: #333;
+        overflow: hidden;
+      }
+
+      .container {
+        display: flex;
+        height: 100vh;
+        width: 100vw;
+      }
+
+      .form-container {
+        flex: 0.25;
+        background-color: #fff;
+        padding: 40px 20px;
+        box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+        max-width: 50%;
+        overflow-y: auto;
+      }
+
+      .map-container {
+        flex: 0.75;
+        height: 95%;
+        background-color: #f9f9f9;
+        padding: 20px;
+      }
+
+      #map {
+        width: 100%;
+        height: 100%;
+        border: 2px solid #ff7300;
+        border-radius: 8px;
+      }
+
+      .messages {
+        margin: 20px 0;
+        padding: 10px;
+        background-color: #fff4e5;
+        color: #b14a00;
+        border: 1px solid #ff7300;
+        border-radius: 4px;
+      }
+
+      h3 {
+        color: #ff7300;
+        margin-top: 0;
+      }
+
+      button {
+        background-color: #ff7300;
+        border: none;
+        color: white;
+        padding: 10px 16px;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: background-color 0.3s;
+        font-weight: bold;
+      }
+
+      button:hover {
+        background-color: #e55f00;
+      }
+
+      select, input[type="file"] {
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        width: 100%;
+        margin-bottom: 10px;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+      }
+
+      .form-group {
+        margin-bottom: 20px;
+        padding: 15px;
+        background: #f5f5f5;
+        border-radius: 4px;
+      }
+
+      .radio-options {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 8px;
+      }
+
+      .radio-option {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .radio-option input[type="radio"] {
+        margin: 0;
+      }
+
+      .radio-option label {
+        margin-bottom: 0;
+        font-weight: normal;
+      }
+
+      .text-muted {
+        color: #666;
+        font-size: 0.9em;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="form-container">
+        <p>Welcome, {{ user.username }}!</p>
+        <p>Email: {{ user.email }}</p>
+        <a href="{% url 'account_logout' %}" style="color: #ff7300;">Logout</a>
+
+        {% if messages %}
+        <div class="messages">
+          {% for message in messages %}
+          <div{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data" novalidate>
+          <div class="form-group">
+            {{ form.file.label_tag }}
+            {{ form.file }}
+            <small class="text-muted">{{ form.file.help_text }}</small>
+          </div>
+          <div class="form-group">
+            {{ form.point_limit.label_tag }}
+            {{ form.point_limit }}
+          </div>
+          <button type="submit">Upload File</button>
+        </form>
+
+        {% if show_column_form %}
+        <h3>Select Columns and Import Mode</h3>
+        <form method="post" novalidate>
+          
+          <div class="form-group">
+            {{ column_form.import_mode.label_tag }}
+            <div class="radio-options">
+              {% for choice in column_form.import_mode %}
+              <div class="radio-option">
+                {{ choice.tag }}
+                <label for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="form-group">
+            {{ column_form.name_column.label_tag }}
+            {{ column_form.name_column }}
+          </div>
+
+          <div id="wkt_fields" class="form-group">
+            {{ column_form.wkt_column.label_tag }}
+            {{ column_form.wkt_column }}
+          </div>
+
+          <div id="xy_fields" class="form-group" style="display:none;">
+            {{ column_form.x_column.label_tag }}
+            {{ column_form.x_column }}
+            {{ column_form.y_column.label_tag }}
+            {{ column_form.y_column }}
+          </div>
+
+          <div id="coords_list_fields" class="form-group" style="display:none;">
+            {{ column_form.coords_column.label_tag }}
+            {{ column_form.coords_column }}
+          </div>
+
+          <input type="hidden" name="temp_file_id" value="{{ temp_file_id }}">
+          <input type="hidden" name="point_limit" value="{{ point_limit }}">
+
+          <button type="submit">Import Data</button>
+        </form>
+
+        <script>
+          document.addEventListener('DOMContentLoaded', function() {
+            const importModeRadios = document.querySelectorAll('input[name="import_mode"]');
+            const wktFields = document.getElementById('wkt_fields');
+            const xyFields = document.getElementById('xy_fields');
+            const coordsFields = document.getElementById('coords_list_fields');
+
+            function updateFields() {
+              const mode = document.querySelector('input[name="import_mode"]:checked').value;
+              
+              wktFields.style.display = mode === 'wkt' ? 'block' : 'none';
+              xyFields.style.display = mode === 'xy' ? 'block' : 'none';
+              coordsFields.style.display = mode === 'coords_list' ? 'block' : 'none';
+              
+              // Update required fields
+              document.querySelector('[name="wkt_column"]').required = (mode === 'wkt');
+              document.querySelector('[name="x_column"]').required = (mode === 'xy');
+              document.querySelector('[name="y_column"]').required = (mode === 'xy');
+              document.querySelector('[name="coords_column"]').required = (mode === 'coords_list');
+            }
+
+            // Add event listeners to all radio buttons
+            importModeRadios.forEach(radio => {
+              radio.addEventListener('change', updateFields);
+            });
+            
+            // Initialize on page load
+            updateFields();
+          });
+        </script>
+        {% endif %}
+      </div>
+
+      <div class="map-container">
+        <div id="map"></div>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.fullscreen@1.6.0/Control.FullScreen.js"></script>
+    <script src="https://unpkg.com/leaflet-geometryutil"></script>
+    <script src="https://unpkg.com/leaflet-draw/dist/leaflet.draw.js"></script>
+    <script src="https://unpkg.com/leaflet-minimap/dist/Control.MiniMap.min.js"></script>
+    <script src="https://unpkg.com/leaflet.locatecontrol/dist/L.Control.Locate.min.js"></script>
+    <script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+
+    <script>
+      document.addEventListener('DOMContentLoaded', function() {
+            const osmMain = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OpenStreetMap"
+        });
+        const lightMain = L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+          attribution: "&copy; OpenStreetMap & CartoDB", subdomains: "abcd"
+        });
+        const darkMain = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+          attribution: "&copy; OpenStreetMap & CartoDB", subdomains: "abcd"
+        });
+        const topoMain = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+          maxZoom: 17,
+          attribution: "Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap"
+        });
+        const satelliteMain = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+          attribution: "© Esri"
+        });
+
+        const osmMini = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OpenStreetMap"
+        });
+        const lightMini = L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+          attribution: "&copy; OpenStreetMap & CartoDB", subdomains: "abcd"
+        });
+        const darkMini = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+          attribution: "&copy; OpenStreetMap & CartoDB", subdomains: "abcd"
+        });
+        const topoMini = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+          maxZoom: 17,
+          attribution: "Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap"
+        });
+        const satelliteMini = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+          attribution: "© Esri"
+        });
+
+        const map = L.map("map", { fullscreen: true }).setView([34.020882, -6.84165], 13);
+        osmMain.addTo(map);
+
+        const baseLayers = {
+          "OpenStreetMap": osmMain,
+          "Light Carto": lightMain,
+          "Dark Carto": darkMain,
+          "Topo": topoMain,
+          "Satellite": satelliteMain
+        };
+
+        const miniMap = new L.Control.MiniMap(osmMini, {
+          toggleDisplay: true,
+          minimized: false,
+          position: "bottomright",
+          width: 150,
+          height: 100,
+          zoomLevelOffset: -5
+        }).addTo(map);
+
+        L.control.layers(baseLayers).addTo(map);
+
+        map.on("baselayerchange", function (e) {
+          const name = e.name;
+          let newMiniLayer;
+          switch (name) {
+            case "OpenStreetMap": newMiniLayer = osmMini; break;
+            case "Light Carto": newMiniLayer = lightMini; break;
+            case "Dark Carto": newMiniLayer = darkMini; break;
+            case "Topo": newMiniLayer = topoMini; break;
+            case "Satellite": newMiniLayer = satelliteMini; break;
+            default: newMiniLayer = osmMini;
+          }
+
+          if (miniMap._miniMap) {
+            miniMap._miniMap.eachLayer(layer => miniMap._miniMap.removeLayer(layer));
+            miniMap._miniMap.addLayer(newMiniLayer);
+          }
+        });
+
+        L.control.scale({ position: "bottomleft" }).addTo(map);
+        map.zoomControl.setPosition("topright");
+        L.control.fullscreen({ position: "topleft" }).addTo(map);
+        L.control.locate({ position: "topleft", flyTo: true }).addTo(map);
+        L.Control.geocoder({ position: "topleft" }).addTo(map);
+        const marker = L.marker([34.020882, -6.84165], { draggable: true }).addTo(map);
+      marker.bindTooltip(marker.getLatLng().toString(), { permanent: true, direction: "top" });
+
+      let dragInterval = null;
+      marker.on("dragstart", () => {
+        dragInterval = setInterval(() => {
+          const latlng = marker.getLatLng();
+          marker.bindTooltip(`Lat: ${latlng.lat.toFixed(9)}<br>Lng: ${latlng.lng.toFixed(9)}`, {
+            permanent: true,
+            direction: "top"
+          }).openTooltip();
+        }, 100);
+      });
+        marker.on("dragend", () => {
+                clearInterval(dragInterval);
+                marker.closeTooltip();
+              });
+
+              map.on("click", e => {
+                L.popup().setLatLng(e.latlng).setContent(e.latlng.toString()).openOn(map);
+              });
+        // Handle GeoJSON data
+        try {
+          const geojsonData = JSON.parse('{{ geojson_data|escapejs }}');
+          const geojsonLayer = L.geoJSON(geojsonData, {
+            onEachFeature: (feature, layer) => {
+              const props = feature.properties || {};
+              layer.bindPopup(`
+                <b>${props.name || 'Unnamed'}</b><br/>
+                Type: ${props.type || ''}<br/>
+                Source: ${props.source || ''}
+              `);
+            },
+            style: feature => {
+          switch (feature.geometry.type) {
+            case 'Polygon':
+            case 'MultiPolygon': return { color: '#3388ff', weight: 2 };
+            case 'LineString':
+            case 'MultiLineString': return { color: '#ff0000', weight: 3 };
+            default: return { color: '#00ff00' };
+          }
+        },
+            pointToLayer: (feature, latlng) => {
+              return L.circleMarker(latlng, {
+                radius: 6,
+                fillColor: '#3388ff',
+                color: '#000',
+                weight: 1,
+                fillOpacity: 0.8
+              });
+            }
+          }).addTo(map);
+
+          if (geojsonLayer.getBounds()?.isValid()) {
+            map.fitBounds(geojsonLayer.getBounds(), { padding: [50, 50] });
+          }
+        } catch (e) {
+          console.error("Error loading GeoJSON data:", e);
+        }
+      });
+    </script>
+  </body>
+</html>

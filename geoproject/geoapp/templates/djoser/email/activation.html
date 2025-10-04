@@ -1,0 +1,9 @@
+{% autoescape off %}
+Hi {{ user.username }},
+
+Please activate your account by clicking the link below:
+
+{{ frontend_url }}/activate/{{ uid }}/{{ token }}
+
+Thanks!
+{% endautoescape %}
